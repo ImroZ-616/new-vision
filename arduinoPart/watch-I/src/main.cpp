@@ -1,5 +1,11 @@
 // ===================== INCLUDES =====================
 #include <Arduino.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <WiFi.h>
+#include "time.h"
+#include "config.h" // this is file for credentials 
 
 // ===================== ENUM: SYSTEM STATES =====================
 enum SystemMode {
@@ -10,6 +16,26 @@ enum SystemMode {
 
 // ===================== GLOBAL STATE =====================
 SystemMode currentMode = HOME_MODE;
+
+// ==================== DISPLAY CONFIG ====================
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_ADDR 0x3C
+
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+
+// NTP Config
+const char* ntpServer = "pool.ntp.org";
+const long  gmtOffset_sec = 19800;  // IST
+const int   daylightOffset_sec = 0;
+
+// Timing control
+unsigned long lastClockUpdate = 0;
+const unsigned long clockInterval = 1000;
+
+// Cached time
+String currentTimeStr = "--:--";
+String currentDateStr = "--/--/----";
 
 // Navigation state (for COMMANDS_MODE)
 int selectedCommandIndex = 0;
@@ -40,16 +66,43 @@ void updateVoiceScreen();
 // Utility
 void sendCommand(const char* cmd);
 void updateWiFiStatus();
+void updateTimeCache() ;
+bool getWifiStatus();
+void drawWifiIcon (int x , int y , bool connected );
 
 // ===================== SETUP =====================
 void setup() {
     Serial.begin(115200);
 
-    // TODO: Init display
-    // TODO: Init buttons
-    // TODO: Init Wi-Fi
+    // I2C init (IMPORTANT for ESP32)
+    Wire.begin(21, 22);
 
-    // Initial screen draw
+    if (!display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR)) {
+        Serial.println("OLED init failed");
+        while (1); // stop
+    }
+
+    display.clearDisplay();
+
+    // Wi-Fi init (placeholder SSID)
+    WiFi.begin(my_ssid, my_passwd);
+
+    // now the animation till the wifi connects
+    display.setTextSize(2);
+    display.setTextColor(WHITE);
+    display.setCursor(20,20);
+    display.print("connecting to wifi");
+
+    while(!wifiConnected){
+        delay(250);
+        display.print(".");
+        updateWiFiStatus();
+    }
+
+    display.print("\nWifi connected");
+
+    // NTP setup
+    configTime(gmtOffset_sec, daylightOffset_sec, ntpServer);
 }
 
 // ===================== MAIN LOOP =====================
@@ -127,24 +180,29 @@ void handleButtonInputs() {
 
 // ===================== MODE: HOME =====================
 void updateHomeScreen() {
-    // TODO: Clear display
+    unsigned long now = millis();
 
-    // -------- TIME / DATE --------
-    // TODO: Fetch time from RTC / NTP
-    // Example placeholder:
-    // drawText(0, 0, "12:45 PM");
-    // drawText(0, 10, "22 Jun 2026");
-
-    // -------- WIFI STATUS --------
-    updateWiFiStatus();
-
-    if (wifiConnected) {
-        // TODO: Draw Wi-Fi icon (connected)
-    } else {
-        // TODO: Draw Wi-Fi icon (disconnected)
+    if ( now - lastClockUpdate >= 1000UL ) {
+        lastClockUpdate = now ;
+        updateTimeCache();
     }
 
-    // TODO: display.display();
+    display.clearDisplay();
+    updateWiFiStatus();
+    drawWifiIcon(118,8,wifiConnected);
+
+    // -------- TIME (CENTER BIG) --------
+    display.setTextSize(2);
+    display.setTextColor(WHITE);
+    display.setCursor(20, 20);
+    display.print(currentTimeStr);
+    
+    // -------- DATE (BOTTOM) --------
+    display.setTextSize(1);
+    display.setCursor(20, 45);
+    display.print(currentDateStr);
+
+    display.display();
 }
 
 // ===================== MODE: COMMANDS =====================
@@ -185,13 +243,44 @@ void sendCommand(const char* cmd) {
 
 // ===================== UTILITY: WIFI STATUS =====================
 void updateWiFiStatus() {
-    // TODO: Replace with actual WiFi.status()
+    wifiConnected = getWifiStatus();
+    // drawWifiIcon(118,8,wifiConnected);
+}
 
-    // Example:
-    // wifiConnected = (WiFi.status() == WL_CONNECTED);
+// ===================== GET WIFI INFO ===========================
+bool getWifiStatus() {
+    return (WiFi.status() == WL_CONNECTED);
+}
 
-    // Placeholder toggle simulation (remove later)
-    static bool toggle = false;
-    toggle = !toggle;
-    wifiConnected = toggle;
+// ===================== DRAW WIFI ICON ========================
+void drawWifiIcon (int x , int y , bool connected ) {
+    if (connected) {
+        // Simple "connected" icon
+        display.drawCircle(x, y, 2, WHITE);
+        display.drawCircle(x, y, 4, WHITE);
+        display.drawCircle(x, y, 6, WHITE);
+        display.fillCircle(x, y, 1, WHITE);
+    } else {
+        // Cross icon
+        display.drawLine(x-4, y-4, x+4, y+4, WHITE);
+        display.drawLine(x+4, y-4, x-4, y+4, WHITE);
+    }
+}
+// ================= TIME UPDATE FUNCTION =================
+void updateTimeCache() {
+    struct tm timeinfo;
+
+    if (!getLocalTime(&timeinfo)) {
+        currentTimeStr = "--:--";
+        currentDateStr = "No Time";
+        return;
+    }
+
+    char timeBuffer[10];
+    strftime(timeBuffer, sizeof(timeBuffer), "%H:%M", &timeinfo);
+    currentTimeStr = String(timeBuffer);
+
+    char dateBuffer[20];
+    strftime(dateBuffer, sizeof(dateBuffer), "%d %b %Y", &timeinfo);
+    currentDateStr = String(dateBuffer);
 }
