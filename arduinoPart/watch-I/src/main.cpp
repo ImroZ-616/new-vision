@@ -86,20 +86,24 @@ void setup() {
 
     // Wi-Fi init (placeholder SSID)
     WiFi.begin(my_ssid, my_passwd);
-
+    delay(1000);
     // now the animation till the wifi connects
-    display.setTextSize(2);
+    display.setTextSize(1);
     display.setTextColor(WHITE);
-    display.setCursor(20,20);
+    display.setCursor(1,20);
     display.print("connecting to wifi");
+    display.display();
 
     while(!wifiConnected){
-        delay(250);
+        delay(500);
         display.print(".");
+        display.display();
         updateWiFiStatus();
     }
 
-    display.print("\nWifi connected");
+    display.print("\n\n\tWifi connected");
+    display.display();
+    delay(1000);
 
     // NTP setup
     configTime(gmtOffset_sec, daylightOffset_sec, ntpServer);
