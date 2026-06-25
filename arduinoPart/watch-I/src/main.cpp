@@ -17,6 +17,15 @@ enum SystemMode {
 // ===================== GLOBAL STATE =====================
 SystemMode currentMode = HOME_MODE;
 
+// Button state tracking (for debouncing)
+bool lastB0Reading = HIGH;
+bool stableB0State = HIGH;
+unsigned long lastDebounceTime = 0;
+const unsigned long debounceDelay = 50;
+
+// ===================== PIN SETUP =========================
+const int B0_PIN = 14;
+
 // ==================== DISPLAY CONFIG ====================
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
@@ -73,6 +82,9 @@ void drawWifiIcon (int x , int y , bool connected );
 // ===================== SETUP =====================
 void setup() {
     Serial.begin(115200);
+
+    // buttons setup
+    pinMode(B0_PIN, INPUT_PULLUP);
 
     // I2C init (IMPORTANT for ESP32)
     Wire.begin(21, 22);
@@ -137,48 +149,35 @@ void loop() {
 
 // ===================== INPUT HANDLING =====================
 void handleButtonInputs() {
-    // TODO: Replace with actual digitalRead + debouncing
+    int reading = digitalRead(B0_PIN);
+    bool b0Pressed = false;
 
-    bool b0 = false; // Mode switch
-    bool b1 = false; // Up
-    bool b2 = false; // Down
-    bool b3 = false; // Select
-    bool b4 = false; // Back
-
-    // -------- MODE SWITCH --------
-    if (b0) {
-        currentMode = static_cast<SystemMode>((currentMode + 1) % 3);
+    // Detect change in raw signal
+    if (reading != lastB0Reading) {
+        lastDebounceTime = millis();
     }
 
-    // -------- MODE-SPECIFIC INPUT --------
-    switch (currentMode) {
+    // Check if stable
+    if ((millis() - lastDebounceTime) > debounceDelay) {
 
-        case COMMANDS_MODE:
-            if (b1) {
-                selectedCommandIndex--;
-                if (selectedCommandIndex < 0)
-                    selectedCommandIndex = commandCount - 1;
+        if (reading != stableB0State) {
+            stableB0State = reading;
+
+            // Detect PRESS event (HIGH → LOW)
+            if (stableB0State == LOW) {
+                b0Pressed = true;
             }
+        }
+    }
 
-            if (b2) {
-                selectedCommandIndex++;
-                if (selectedCommandIndex >= commandCount)
-                    selectedCommandIndex = 0;
-            }
+    lastB0Reading = reading;
 
-            if (b3) {
-                sendCommand(commands[selectedCommandIndex]);
-            }
-            break;
+    // 🔁 Handle event cleanly
+    if (b0Pressed) {
+        currentMode = static_cast<SystemMode>((currentMode + 1) % 3);
 
-        case VOICE_MODE:
-            if (b3) {
-                // TODO: Trigger voice capture
-            }
-            break;
-
-        default:
-            break;
+        Serial.print("Mode Changed To: ");
+        Serial.println(currentMode);
     }
 }
 
@@ -211,32 +210,35 @@ void updateHomeScreen() {
 
 // ===================== MODE: COMMANDS =====================
 void updateCommandsScreen() {
-    // TODO: Clear display
-
-    // -------- DISPLAY COMMAND LIST --------
-    for (int i = 0; i < commandCount; i++) {
-        if (i == selectedCommandIndex) {
-            // TODO: Highlight selected item
-            // drawText(0, i * 10, "> " + String(commands[i]));
-        } else {
-            // drawText(0, i * 10, "  " + String(commands[i]));
-        }
-    }
-
-    // TODO: display.display();
+    display.clearDisplay();
+    
+    display.setTextSize(1);
+    display.setTextColor(WHITE);
+    display.setCursor(10,10);
+    display.print("Command Mode");
+    
+    display.setTextSize(1);
+    display.setCursor(10, 35);
+    display.print("Screen Active");
+    
+    display.display();
 }
 
 // ===================== MODE: VOICE =====================
 void updateVoiceScreen() {
-    // TODO: Clear display
-
-    // Placeholder UI
-    // drawText(0, 20, "VOICE MODE");
-    // drawText(0, 35, "Press Select");
-
-    // TODO: display.display();
+    display.clearDisplay();
+    
+    display.setTextSize(1);
+    display.setTextColor(WHITE);
+    display.setCursor(10,10);
+    display.print("Voice Mode");
+    
+    display.setTextSize(1);
+    display.setCursor(10, 35);
+    display.print("Listening...");
+    
+    display.display();
 }
-
 // ===================== UTILITY: SEND COMMAND =====================
 void sendCommand(const char* cmd) {
     // Send structured command to laptop
