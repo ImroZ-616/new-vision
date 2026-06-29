@@ -1,21 +1,243 @@
-# new-vision
+# 🧠 NEW VISION — ESP32 Central Nervous System
 
-_*AIM*_ :
-    
-make a *CENTRAL NERVOUS SYSTEM* of my working setup
+## 🚀 Overview
 
-_*OBJECTIVES TO MEET*_ : 
-* Voice access to my laptop terminal
-* Time displayed on it's native display 
-* Expressions displayed on the native display as if a helper bot
+**NEW VISION** is a personal embedded system designed to act as the **central nervous system of a developer workspace**.
 
-_*TECH STACK*_ :
+It combines:
 
-* [ESP32][microcontroller] ( BRAIN )
-* [0.96 inch OLED display][DISPLAY] (native display)
-* [INMP441][mic] MEMS ( MIC )
-* [MAX98357A][amp] ( AMPLIFIER )
-* 0.5 W SPEAKER
+* Voice interaction
+* Real-time system feedback
+* Visual expression
+
+All powered by an **ESP32-based edge device** integrated with a laptop.
+
+---
+
+## 🎯 Aim
+
+To build a **physical AI interface** that:
+
+* Listens
+* Thinks (via laptop AI models)
+* Responds (visually + audibly)
+
+---
+
+## 🧩 Core Objectives
+
+* 🎤 Voice access to laptop terminal
+* 🕒 Real-time clock on native display
+* 😊 Expression-based UI (helper bot personality)
+* 🔊 Audio feedback via speaker
+
+---
+
+## 🏗️ System Architecture
+
+```
+        [ USER ]
+           │
+   (Voice / Button Input)
+           │
+        ESP32  ←──────→  Laptop (AI Engine)
+   (Sensor + Display)        │
+           │                 │
+     OLED Display       Whisper (STT)
+           │                 │
+     Speaker Output     LLM (Ollama)
+                             │
+                        TTS Engine
+```
+
+---
+
+## ⚙️ Hardware Components
+
+| Component     | Role                    |
+| ------------- | ----------------------- |
+| [ESP32][microcontroller]         | Main controller (Brain) |
+| [SSD1306 OLED][DISPLAY]  | Visual interface        |
+| [INMP441][mic]   | Voice input             |
+| [MAX98357A][amp] | Audio output driver     |
+| 0.5W Speaker  | Sound output            |
+| Push Buttons  | User interaction        |
+
+---
+
+## 🔌 Hardware Connections
+
+### I2C (Display)
+
+| ESP32  | OLED |
+| ------ | ---- |
+| 3V3    | VCC  |
+| GND    | GND  |
+| GPIO21 | SDA  |
+| GPIO22 | SCL  |
+
+---
+
+### Buttons
+
+| ESP32  | Button          |
+| ------ | --------------- |
+| GPIO14 | B0 (Mode) |
+| GPIO4  | B1              |
+| GPIO18 | B2              |
+| GPIO19 | B3              |
+| GPIO23 | B4              |
+
+> ⚠️ All buttons use **INPUT_PULLUP** → connect other side to GND
+
+---
+
+### I2S — Audio System
+
+#### Shared Clock Lines
+
+| Signal | GPIO | Connected To |
+| ------ | ---- | ------------ |
+| BCLK   | 14   | Mic + Amp    |
+| WS/LRC | 15   | Mic + Amp    |
+
+---
+
+#### Microphone (INMP441)
+
+| ESP32  | Mic |
+| ------ | --- |
+| GPIO32 | SD  |
+| GPIO15 | WS  |
+| GPIO14 | SCK |
+| GND    | GND |
+| 3V3    | VDD |
+
+---
+
+#### Amplifier (MAX98357A)
+
+| ESP32  | Amp  |
+| ------ | ---- |
+| GPIO25 | DIN  |
+| GPIO15 | LRC  |
+| GPIO14 | BCLK |
+
+---
+
+## 🧠 Software Design
+
+### System Modes
+
+```cpp
+enum SystemMode {
+    HOME_MODE,
+    COMMANDS_MODE,
+    VOICE_MODE
+};
+```
+
+---
+
+### Behaviour
+
+| Mode     | Function                   |
+| -------- | -------------------------- |
+| HOME     | Time + Status              |
+| COMMANDS | Trigger predefined actions |
+| VOICE    | Live voice interaction     |
+
+---
+
+## 🔄 Data Flow
+
+```
+[Button Press / Voice]
+        ↓
+ESP32 (Capture Audio via I2S)
+        ↓
+Bluetooth Serial → Laptop
+        ↓
+Speech-to-Text (Whisper)
+        ↓
+LLM Processing (Ollama)
+        ↓
+Text-to-Speech
+        ↓
+Audio वापस ESP32
+        ↓
+Speaker Output 🔊
+```
+
+---
+
+## 🖥️ Laptop Companion
+
+### Requirements
+
+```bash
+pip install pybluez openai-whisper ollama pyttsx3 numpy soundfile scipy
+```
+
+---
+
+### AI Setup
+
+```bash
+ollama pull mistral
+ollama serve
+```
+
+---
+
+### Run
+
+```bash
+python3 watch_companion.py
+```
+
+---
+
+## ⚡ Key Design Principles
+
+* 🔁 **Non-blocking firmware** (millis based)
+* 🎯 **Mode-based architecture**
+* 🔌 **Shared I2S bus (no conflict switching)**
+* 🧠 **Edge + Host hybrid intelligence**
+* 🪶 **Lightweight UI, heavy backend**
+
+---
+
+## ⚠️ Engineering Notes
+
+* Avoid floating pins → always use pull-ups
+* Ensure **16 kHz sample rate consistency**
+* Never run mic + speaker I2S simultaneously
+* Check OLED I2C address (0x3C vs 0x3D)
+* Debounce all buttons properly
+
+---
+
+## 🔮 Future Scope
+
+* 🤖 Animated expressions on OLED
+* 🧠 Wake-word detection (no button needed)
+* 📡 Wi-Fi + cloud integration
+* 🖥️ Direct terminal control (SSH bridge)
+* 🧬 Personality engine (state-based emotions)
+
+---
+
+## 🧑‍💻 Author Vision
+
+> “Not just a device…
+> but a system that *feels alive* on your desk.”
+
+---
+
+## 🏁 Status
+
+🚧 In Development — transitioning from smartwatch → CNS system
 
 
 
